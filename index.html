@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CIU">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>CIU</title>
+<style>
+  :root {
+    --bg: #0a0b0d;
+    --ink: #e9e6df;
+    --dim: #8d929a;
+    --faint: #4a4f58;
+    --line: #24272c;
+    --accent: #e0a458;
+    --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+    --sans: ui-sans-serif, -apple-system, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--sans);
+    -webkit-font-smoothing: antialiased; letter-spacing: .01em;
+  }
+
+  .hud {
+    position: fixed; inset: 0 0 auto 0; z-index: 5; pointer-events: none;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 26px; font-family: var(--mono); font-size: 10.5px;
+    letter-spacing: .22em; text-transform: uppercase; color: var(--faint);
+  }
+  .brand { color: var(--dim); }
+
+  main { min-height: 100vh; display: grid; place-items: center; padding: 88px 26px 64px; }
+  .view { width: min(640px, 100%); animation: rise .28s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  .kicker {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .24em;
+    text-transform: uppercase; color: var(--faint); margin-bottom: 20px;
+  }
+
+  .title-input {
+    width: 100%; background: none; border: 0; border-bottom: 1px solid transparent;
+    color: var(--ink); font-family: inherit; font-size: clamp(24px, 4vw, 34px);
+    font-weight: 450; line-height: 1.3; letter-spacing: -.02em;
+    padding: 0 0 10px; outline: none; transition: border-color .2s;
+  }
+  .title-input:focus { border-bottom-color: var(--line); }
+  .title-input::placeholder { color: #3f444c; }
+
+  .gates3 { margin: 30px 0 22px; display: grid; gap: 8px; }
+  .gatebtn {
+    display: flex; align-items: flex-start; gap: 14px; width: 100%; text-align: left;
+    padding: 15px 16px; border: 1px solid var(--line); border-radius: 2px; background: none;
+    transition: border-color .16s ease, background .16s ease;
+  }
+  .gatebtn:hover { background: #101216; border-color: #31363e; }
+  .gatebtn.on { border-color: #43413a; background: #101216; }
+  .gatebtn .num { font-family: var(--mono); font-size: 10px; color: var(--faint); padding-top: 4px; width: 18px; flex: none; }
+  .gatebtn .label { font-size: 14px; width: 52px; flex: none; padding-top: 1px; }
+  .gatebtn .body {
+    flex: 1; min-width: 0; color: #565b64; font-size: 13.5px; line-height: 1.55;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .gatebtn.filled .body { color: #c9c5bd; }
+  .gatebtn .dot { width: 6px; height: 6px; border-radius: 50%; background: #2a2e35; margin-top: 8px; flex: none; }
+  .gatebtn.filled .dot { background: var(--accent); }
+
+  .panel {
+    border-left: 1px solid var(--line); padding: 4px 0 4px 20px; margin: 0 0 26px;
+    animation: rise .2s ease both;
+  }
+  .panel .hint { font-family: var(--mono); font-size: 10.5px; color: var(--faint); letter-spacing: .04em; margin: 0 0 12px; }
+  .panel label.small { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); margin: 18px 0 6px; }
+  textarea, input.line {
+    display: block; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line);
+    color: var(--ink); font-family: inherit; font-size: 17px; line-height: 1.65;
+    padding: 8px 0; outline: none; resize: none; transition: border-color .2s;
+  }
+  textarea:focus, input.line:focus { border-color: var(--accent); }
+  ::placeholder { color: #454a53; }
+
+  .startbar { display: flex; align-items: center; justify-content: flex-end; gap: 18px; margin-top: 30px; flex-wrap: wrap; }
+  button { font-family: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; }
+  button.primary {
+    border: 1px solid var(--accent); color: var(--accent); border-radius: 2px;
+    padding: 12px 20px; font-size: 14.5px; transition: background .16s, opacity .2s;
+  }
+  button.primary:hover { background: rgba(224,164,88,.07); }
+  button.primary:disabled { opacity: .35; cursor: not-allowed; background: none; }
+  .links { display: flex; gap: 18px; margin-top: 26px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; }
+  .links button { color: var(--faint); padding: 0; }
+  .links button:hover { color: var(--ink); }
+  .err { color: #cf7b6b; font-family: var(--mono); font-size: 11.5px; margin-top: 14px; min-height: 1em; }
+
+  .focus {
+    position: fixed; inset: 0; z-index: 20;
+    background: radial-gradient(70% 60% at 50% 45%, #0d0f13 0%, #07080a 70%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 30px; padding: 48px 28px; animation: rise .4s ease both;
+  }
+  .focus .state { font-family: var(--mono); font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--faint); }
+  .breath {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+    animation: breathe 4.6s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%, 100% { opacity: .22; transform: scale(.8); }
+    50% { opacity: 1; transform: scale(1); box-shadow: 0 0 14px rgba(224,164,88,.45); }
+  }
+  .focus h2 { margin: 0; max-width: 24ch; text-align: center; font-weight: 450; font-size: clamp(20px, 3vw, 30px); line-height: 1.45; letter-spacing: -.01em; }
+  .focus .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .focus .controls button {
+    border: 1px solid var(--line); border-radius: 2px; color: var(--dim);
+    font-family: var(--mono); font-size: 11px; letter-spacing: .1em; padding: 9px 12px;
+  }
+  .focus .controls button:hover { border-color: #3b414a; color: var(--ink); }
+  .pocket-form { display: flex; gap: 10px; width: min(460px, 100%); }
+  .pocket-form input { font-size: 15px; }
+  .confirm { text-align: center; }
+  .confirm p { margin: 0 0 16px; color: var(--dim); font-size: 15px; }
+  .confirm .row2 { display: flex; gap: 10px; justify-content: center; }
+  .confirm button { border: 1px solid var(--line); border-radius: 2px; padding: 10px 16px; font-size: 13px; color: var(--dim); }
+  .confirm button.primary { color: var(--accent); border-color: var(--accent); }
+
+  .pocket-list { list-style: none; padding: 0; margin: 0 0 26px; border-left: 1px solid var(--line); }
+  .pocket-list li { padding: 8px 0 8px 16px; color: var(--dim); font-size: 14px; }
+  .entries { list-style: none; padding: 0; margin: 0 0 26px; }
+  .entries li { display: flex; justify-content: space-between; gap: 18px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .entries .when { color: var(--faint); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+  .entries .what { flex: 1; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  h2.big { margin: 0 0 14px; font-weight: 450; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.35; letter-spacing: -.015em; }
+  h2.big em { font-style: normal; color: var(--accent); }
+  .sub { color: var(--dim); font-size: 14.5px; line-height: 1.7; margin: 0 0 28px; max-width: 52ch; }
+
+  /* ---------- phones ---------- */
+  @media (max-width: 620px) {
+    main { padding: 74px 18px 48px; }
+    .hud { padding: 16px 18px; font-size: 10px; letter-spacing: .18em; }
+    .title-input { font-size: 23px; }
+    .gates3 { margin: 24px 0 18px; }
+    .gatebtn { padding: 13px 12px; gap: 10px; }
+    .gatebtn .label { width: 40px; font-size: 13px; }
+    .gatebtn .body { font-size: 13px; }
+    .panel { padding-left: 14px; }
+    .links { gap: 16px; font-size: 12px; }
+    .links button { padding: 10px 0; }
+    .focus { padding: 40px 20px; gap: 26px; }
+    .focus h2 { font-size: 21px; }
+    .focus .controls button { padding: 12px 14px; font-size: 12px; }
+    h2.big { font-size: 23px; }
+  }
+  @supports (padding: env(safe-area-inset-top)) {
+    .hud { padding-top: calc(16px + env(safe-area-inset-top)); }
+    main { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+    .focus { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+
+<header class="hud">
+  <div class="brand">CIU</div>
+  <div id="hud-right">—</div>
+</header>
+
+<main><section id="view" class="view"></section></main>
+<div id="focus" class="focus" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'ciu.v4';
+  function $(s, r) { return (r || document).querySelector(s); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && Array.isArray(d.entries)) return d;
+      }
+    } catch (e) {}
+    return { task: null, entries: [] };
+  }
+  var DB = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} }
+
+  function blankTask() {
+    return { title: '', clarity: '', cost: '', potential: '', urgency: '', createdAt: Date.now() };
+  }
+  if (!DB.task) DB.task = blankTask();
+
+  var S = { screen: 'main', open: 'clarity', pocket: [] };
+
+  /* ------------------------------------------------------------ install */
+  var deferred = null, isStandalone = false, isIOS = false;
+  try { isStandalone = window.matchMedia('(display-mode: standalone)').matches; } catch (e) {}
+  try {
+    isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (navigator.standalone === true) isStandalone = true;
+  } catch (e) {}
+  if (window.addEventListener) {
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferred = e;
+      updateInstallUI();
+    });
+    window.addEventListener('appinstalled', function () {
+      deferred = null;
+      isStandalone = true;
+      updateInstallUI();
+    });
+  }
+  function updateInstallUI() {
+    var b = $('#install-link');
+    if (!b) return;
+    b.hidden = isStandalone || (!deferred && !isIOS);
+  }
+
+  /* ---------------------------------------------------------------- helpers */
+  function filled(task) {
+    return {
+      clarity: task.clarity.trim().length >= 2,
+      important: task.cost.trim().length >= 4 && task.potential.trim().length >= 4,
+      urgency: task.urgency.trim().length >= 2
+    };
+  }
+  function ready(task) {
+    var f = filled(task);
+    return f.clarity && f.important && f.urgency;
+  }
+  function todayRounds() {
+    var k = new Date().toDateString(), n = 0;
+    for (var i = 0; i < DB.entries.length; i++) {
+      if (new Date(DB.entries[i].ts).toDateString() === k) n++;
+    }
+    return n;
+  }
+
+  /* ---------------------------------------------------------------- views */
+  var V = {};
+
+  function gateRow(key, num, label, body, on, done) {
+    return '<button class="gatebtn' + (on ? ' on' : '') + (done ? ' filled' : '') + '" data-act="gate" data-g="' + key + '">' +
+      '<span class="num">' + num + '</span>' +
+      '<span class="label">' + label + '</span>' +
+      '<span class="body">' + esc(body) + '</span>' +
+      '<span class="dot"></span></button>';
+  }
+
+  function panel(t) {
+    if (S.open === 'clarity') {
+      return '<div class="panel">' +
+        '<p class="hint">动词开头，具体到不用想。别人看了也知道要干什么。</p>' +
+        '<input class="line" id="f-clarity" value="' + esc(t.clarity) + '" placeholder="例：把第 3 节的定理自己证一遍" autocomplete="off"></div>';
+    }
+    if (S.open === 'important') {
+      return '<div class="panel">' +
+        '<p class="hint">两句话就够，各写一行。想透了再回来补。</p>' +
+        '<label class="small">如果一直不做</label>' +
+        '<input class="line" id="f-cost" value="' + esc(t.cost) + '" placeholder="半年后，如果它一直没做……" autocomplete="off">' +
+        '<label class="small">如果做到了</label>' +
+        '<input class="line" id="f-potential" value="' + esc(t.potential) + '" placeholder="如果它成了，我会……" autocomplete="off"></div>';
+    }
+    return '<div class="panel">' +
+      '<p class="hint">一句话。这是给坐下前那一分钟的自己看的。</p>' +
+      '<input class="line" id="f-urgency" value="' + esc(t.urgency) + '" placeholder="因为再拖就到期末了" autocomplete="off"></div>';
+  }
+
+  V.main = function () {
+    var t = DB.task, f = filled(t), r = ready(t);
+    var clarBody = t.clarity || '下一步具体做什么？';
+    var impBody = (t.cost || t.potential)
+      ? [(t.cost ? '不做：' + t.cost : ''), (t.potential ? '做到：' + t.potential : '')].filter(Boolean).join('　')
+      : '不做会怎样，做到了会怎样？';
+    var urgBody = t.urgency || '为什么是现在？';
+    return '<div class="kicker">今天</div>' +
+      '<input class="title-input" id="f-title" value="' + esc(t.title) + '" placeholder="这件事，一句话" autocomplete="off">' +
+      '<div class="gates3">' +
+      gateRow('clarity', '01', '清晰', clarBody, S.open === 'clarity', f.clarity) +
+      gateRow('important', '02', '重要', impBody, S.open === 'important', f.important) +
+      gateRow('urgency', '03', '紧迫', urgBody, S.open === 'urgency', f.urgency) +
+      '</div>' +
+      panel(t) +
+      '<div class="startbar">' +
+      '<button class="primary" data-act="begin"' + (r ? '' : ' disabled') + '>开始</button>' +
+      '</div>' +
+      '<div class="err" id="err"></div>' +
+      '<div class="links"><button data-act="history">历史</button>' +
+      '<button data-act="reset">换一件事</button>' +
+      '<button data-act="install" id="install-link" hidden>安装到手机</button></div>' +
+      '<p class="sub" id="install-hint" hidden></p>';
+  };
+
+  V.done = function () {
+    var pocket = '';
+    if (S.pocket.length) {
+      pocket = '<div class="kicker">口袋里的杂念</div><ul class="pocket-list">' +
+        S.pocket.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>';
+    }
+    return '<div class="kicker">完成 · 今天第 ' + todayRounds() + ' 轮</div>' +
+      '<h2 class="big">现在，什么变得<em>更清晰</em>了？</h2>' +
+      '<p class="sub">这一轮结束了就好。不必回头数它花了多久。</p>' +
+      pocket +
+      '<div class="links" style="margin-top:0"><button data-act="main">再做一轮</button>' +
+      '<button data-act="reset">换一件事</button><button data-act="history">历史</button></div>';
+  };
+
+  V.history = function () {
+    var items = DB.entries.slice(0, 40).map(function (e) {
+      var d = new Date(e.ts);
+      var when = (d.getMonth() + 1) + '/' + d.getDate();
+      return '<li><span class="when">' + when + '</span>' +
+        '<span class="what">' + esc(e.title || e.clarity) + '</span></li>';
+    }).join('');
+    return '<div class="kicker">历史</div>' +
+      '<h2 class="big">你已经坐下来过 <em>' + DB.entries.length + '</em> 次</h2>' +
+      '<p class="sub">今天 ' + todayRounds() + ' 轮。</p>' +
+      (items ? '<ul class="entries">' + items + '</ul>' : '<p class="sub">还没有记录。第一轮总是最难的。</p>') +
+      '<div class="links"><button data-act="main">返回</button>' +
+      '<button data-act="export">导出</button>' +
+      '<button data-act="import">导入</button>' +
+      '<button data-act="wipe">清空记录</button></div>' +
+      '<input type="file" id="import-file" accept="application/json,.json" hidden>';
+  };
+
+  /* ---------------------------------------------------------------- render */
+  var view = $('#view');
+  var focusEl = $('#focus');
+
+  function render() {
+    view.innerHTML = V[S.screen]();
+    view.style.animation = 'none';
+    void view.offsetWidth;
+    view.style.animation = '';
+    hud();
+    if (S.screen === 'main') {
+      bindField('f-title', 'title');
+      bindField('f-clarity', 'clarity');
+      bindField('f-cost', 'cost');
+      bindField('f-potential', 'potential');
+      bindField('f-urgency', 'urgency');
+      var t = DB.task;
+      if (!t.title && !t.clarity) {
+        var el = $('#f-title');
+        if (el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+      }
+    }
+    if (S.screen === 'history') {
+      var fi = $('#import-file');
+      if (fi) fi.addEventListener('change', onImportFile);
+    }
+    if (S.screen === 'main') updateInstallUI();
+  }
+
+  function onImportFile(e) {
+    var fi = e && e.target ? e.target : $('#import-file');
+    var file = fi && fi.files && fi.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var d = JSON.parse(String(reader.result));
+        if (!d || !Array.isArray(d.entries)) throw new Error('bad shape');
+        if (!d.task) d.task = blankTask();
+        DB = d;
+        save();
+        render();
+      } catch (err) {
+        alert('这个文件读不出来，应该是一份 CIU 导出的 JSON。');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function hud() {
+    var n = todayRounds();
+    $('#hud-right').textContent = n ? '今天 ' + n + ' 轮' : '—';
+  }
+
+  function bindField(id, key) {
+    var el = $('#' + id);
+    if (!el) return;
+    el.addEventListener('input', function () {
+      DB.task[key] = el.value;
+      save();
+      refreshGates();
+    });
+  }
+
+  function refreshGates() {
+    var t = DB.task, f = filled(t);
+    setGate(1, f.clarity, t.clarity || '下一步具体做什么？');
+    setGate(2, f.important, (t.cost || t.potential)
+      ? [(t.cost ? '不做：' + t.cost : ''), (t.potential ? '做到：' + t.potential : '')].filter(Boolean).join('　')
+      : '不做会怎样，做到了会怎样？');
+    setGate(3, f.urgency, t.urgency || '为什么是现在？');
+    var btn = view.querySelector('[data-act="begin"]');
+    if (btn) {
+      var r = ready(t);
+      btn.disabled = !r;
+    }
+  }
+
+  function setGate(n, done, body) {
+    var rows = view.querySelectorAll('.gatebtn');
+    var el = rows[n - 1];
+    if (!el) return;
+    el.classList.toggle('filled', !!done);
+    var b = el.querySelector('.body');
+    if (b) b.textContent = body;
+  }
+
+  /* ---------------------------------------------------------------- actions */
+  var A = {};
+
+  A.gate = function (el) {
+    S.open = el.dataset.g;
+    render();
+    var inp = view.querySelector('.panel input');
+    if (inp) { try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); } }
+  };
+
+  A.begin = function () {
+    var t = DB.task, f = filled(t);
+    if (!ready(t)) {
+      var missing = !f.clarity ? 'clarity' : (!f.important ? 'important' : 'urgency');
+      S.open = missing;
+      render();
+      var e = $('#err');
+      if (e) {
+        e.textContent = missing === 'clarity' ? '先写清楚下一步具体做什么。'
+          : missing === 'important' ? '还差「不做会怎样 / 做到了会怎样」。'
+            : '还差一句：为什么是现在。';
+      }
+      return;
+    }
+    startFocus();
+  };
+
+  A.main = function () { S.screen = 'main'; render(); };
+
+  A.reset = function () {
+    S.pocket = [];
+    DB.task = blankTask();
+    save();
+    S.open = 'clarity';
+    S.screen = 'main';
+    render();
+  };
+
+  A.history = function () { S.screen = 'history'; render(); };
+
+  A.wipe = function () {
+    if (!DB.entries.length) return;
+    if (confirm('清空所有记录？')) { DB.entries = []; save(); render(); }
+  };
+
+  A.export = function () {
+    var blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'ciu-backup.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+  };
+
+  A.import = function () {
+    var fi = $('#import-file');
+    if (fi) fi.click();
+  };
+
+  A.install = function () {
+    if (deferred) {
+      var p = deferred;
+      deferred = null;
+      p.prompt();
+      updateInstallUI();
+      return;
+    }
+    var h = $('#install-hint');
+    if (!h) return;
+    h.hidden = !h.hidden;
+    h.textContent = 'iPhone：用 Safari 打开，点底部「分享」→「添加到主屏幕」。' +
+      'Android：浏览器右上角菜单 →「安装应用」或「添加到主屏幕」。';
+  };
+
+  /* ---------------------------------------------------------------- focus */
+  function startFocus() {
+    S.pocket = [];
+    paintFocus();
+    focusEl.hidden = false;
+    document.body.style.overflow = 'hidden';
+    document.title = '专注 · CIU';
+  }
+
+  function paintFocus() {
+    focusEl.innerHTML = '<div class="state">专注中</div>' +
+      '<div class="breath"></div>' +
+      '<h2>' + esc(DB.task.clarity) + '</h2>' +
+      '<div class="controls">' +
+      '<button data-f="pocket">杂念口袋</button>' +
+      '<button data-f="why">为什么</button>' +
+      '<button data-f="end">结束</button></div>';
+  }
+
+  focusEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-f]');
+    if (!b) return;
+    var f = b.dataset.f;
+    if (f === 'pocket') openPocket();
+    if (f === 'why') showWhy();
+    if (f === 'end') confirmEnd();
+  });
+
+  function openPocket() {
+    if (focusEl.querySelector('.pocket-form')) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'pocket-form';
+    wrap.innerHTML = '<input placeholder="先放这儿，等会儿再说" autocomplete="off" style="border:0;border-bottom:1px solid #24272c;background:none;color:inherit;padding:8px 0;width:100%;outline:none">';
+    focusEl.appendChild(wrap);
+    var inp = wrap.querySelector('input');
+    inp.focus();
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        var v = inp.value.trim();
+        if (v) { S.pocket.push(v); inp.value = ''; }
+        e.preventDefault();
+      }
+      if (e.key === 'Escape') wrap.remove();
+    });
+  }
+
+  function showWhy() {
+    var old = focusEl.querySelector('.confirm');
+    if (old) old.remove();
+    var t = DB.task;
+    var wrap = document.createElement('div');
+    wrap.className = 'confirm';
+    wrap.innerHTML = '<p style="max-width:44ch;text-align:left;line-height:1.8">' +
+      '<span style="color:var(--faint);font-family:var(--mono);font-size:10px;letter-spacing:.16em">如果一直不做</span><br>' +
+      esc(t.cost) + '<br><br>' +
+      '<span style="color:var(--faint);font-family:var(--mono);font-size:10px;letter-spacing:.16em">如果做到了</span><br>' +
+      esc(t.potential) + '<br><br>' +
+      '<span style="color:var(--accent)">' + esc(t.urgency) + '</span></p>' +
+      '<div class="row2"><button data-f="close">收起</button></div>';
+    focusEl.appendChild(wrap);
+    wrap.querySelector('[data-f="close"]').addEventListener('click', function () { wrap.remove(); });
+  }
+
+  function confirmEnd() {
+    var old = focusEl.querySelector('.confirm');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.className = 'confirm';
+    wrap.innerHTML = '<p>结束这一轮？</p><div class="row2">' +
+      '<button data-f="cancel">再坐一会儿</button><button class="primary" data-f="yes">结束</button></div>';
+    focusEl.appendChild(wrap);
+    wrap.querySelector('[data-f="cancel"]').addEventListener('click', function () { wrap.remove(); });
+    wrap.querySelector('[data-f="yes"]').addEventListener('click', finish);
+  }
+
+  function finish() {
+    var t = DB.task;
+    DB.entries.unshift({ ts: Date.now(), title: t.title, clarity: t.clarity });
+    save();
+    focusEl.hidden = true;
+    focusEl.innerHTML = '';
+    document.body.style.overflow = '';
+    document.title = 'CIU';
+    S.screen = 'done';
+    render();
+    chime();
+  }
+
+  function chime() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = new AC(), t0 = ctx.currentTime;
+      [523.25, 783.99].forEach(function (f, i) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.18);
+        g.gain.exponentialRampToValueAtTime(0.05, t0 + i * 0.18 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.18 + 1.4);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(t0 + i * 0.18);
+        o.stop(t0 + i * 0.18 + 1.5);
+      });
+      setTimeout(function () { try { ctx.close(); } catch (e) {} }, 2200);
+    } catch (e) {}
+  }
+
+  /* ---------------------------------------------------------------- input */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var fn = A[el.dataset.act];
+    if (fn) { e.preventDefault(); fn(el); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (focusEl && !focusEl.hidden) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        var c = focusEl.querySelector('.confirm');
+        if (c) c.remove();
+        else confirmEnd();
+      }
+      return;
+    }
+    if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') {
+      var b = view.querySelector('[data-act="begin"]');
+      if (b && !b.disabled) { e.preventDefault(); b.click(); }
+    }
+  });
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator &&
+      typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
